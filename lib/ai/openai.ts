@@ -21,30 +21,59 @@ export class AIConfigError extends Error {}
 
 export type AIMode = "fast" | "accurate";
 
-export const NO_KEY_MESSAGE = "Add your own Google Gemini API key in Settings to use AI features.";
+export const NO_KEY_MESSAGE = "Add your own AI API key (Gemini or OpenAI) in Settings → AI to use AI features.";
+
+export type AIProviderName = "gemini" | "openai";
+export type CompanyAISettings = { provider: AIProviderName; geminiKey: string | null; openaiKey: string | null };
 
 /**
- * The signed-in company's own Gemini key (Settings → AI). Every account uses its own key,
- * so AI usage is never charged to the app owner. Server env keys are deliberately NOT used.
- * Row-level security limits the lookup to the caller's company.
+ * The signed-in company's own AI settings (Settings → AI): which service to use and its keys.
+ * Every account uses its own key, so AI usage is never charged to the app owner.
+ * Server env keys are deliberately NOT used. Row-level security limits the lookup to the caller's company.
  */
-export const companyGeminiKey = cache(async (): Promise<string | null> => {
+export const companyAISettings = cache(async (): Promise<CompanyAISettings> => {
   const supabase = await createClient();
-  const { data } = await supabase.from("company_ai_keys").select("gemini_api_key").limit(1).maybeSingle();
-  return data?.gemini_api_key?.trim() || null;
+  const { data } = await supabase.from("company_ai_keys").select("provider, gemini_api_key, openai_api_key").limit(1).maybeSingle();
+  return {
+    provider: data?.provider === "openai" ? "openai" : "gemini",
+    geminiKey: data?.gemini_api_key?.trim() || null,
+    openaiKey: data?.openai_api_key?.trim() || null,
+  };
 });
 
 /**
- * Google Gemini with the company's own key. Called through Google's OpenAI-compatible
- * endpoint for chat, so the chat / tool-calling code is shared.
+ * The AI service the company chose, with its own key. Only the chosen service is used:
+ * no silent switch to another (possibly paid) service. Gemini chat goes through Google's
+ * OpenAI-compatible endpoint, so the chat / tool-calling code is shared.
  */
-export async function aiProvider(mode?: AIMode): Promise<{ name: "openai" | "gemini"; key: string; baseUrl: string; model: string } | null> {
-  const key = await companyGeminiKey();
-  if (!key) return null;
+export async function aiProvider(mode?: AIMode): Promise<{ name: AIProviderName; key: string; baseUrl: string; model: string } | null> {
+  const s = await companyAISettings();
+  if (s.provider === "openai") {
+    if (!s.openaiKey) return null;
+    const model = mode === "fast" ? process.env.OPENAI_FAST_MODEL || "gpt-4o-mini"
+      : mode === "accurate" ? process.env.OPENAI_ACCURATE_MODEL || process.env.OPENAI_MODEL || "gpt-4o"
+      : process.env.OPENAI_MODEL || "gpt-4o";
+    return { name: "openai", key: s.openaiKey, baseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1", model };
+  }
+  if (!s.geminiKey) return null;
   const model = mode === "fast" ? process.env.GEMINI_FAST_MODEL || "gemini-flash-lite-latest"
     : mode === "accurate" ? process.env.GEMINI_ACCURATE_MODEL || process.env.GEMINI_MODEL || "gemini-flash-latest"
     : process.env.GEMINI_MODEL || "gemini-flash-latest";
-  return { name: "gemini", key, baseUrl: process.env.GEMINI_OPENAI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai", model };
+  return { name: "gemini", key: s.geminiKey, baseUrl: process.env.GEMINI_OPENAI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai", model };
+}
+
+/** Check an OpenAI key works before saving it. Returns an error message, or null if OK. */
+export async function verifyOpenAIKey(key: string): Promise<string | null> {
+  try {
+    const res = await fetch("https://api.openai.com/v1/models", {
+      headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000), cache: "no-store",
+    });
+    if (res.ok) return null;
+    if (res.status === 401 || res.status === 403) return "OpenAI rejected this API key. Copy it again from platform.openai.com/api-keys.";
+    return null; // busy / rate limited: the key itself may be fine
+  } catch {
+    return null;
+  }
 }
 
 export async function aiConfigured() {
@@ -117,8 +146,8 @@ export async function chatCompletion(body: {
 
 export function friendlyAIError(status: number, detail: string) {
   if (status === 503) return "Google's AI is very busy right now (high demand). It was retried automatically — please try again in a minute.";
-  if (status === 429) return "The AI service's free limit was reached. Wait a minute (or until tomorrow for daily limits) and try again.";
-  if (status === 401 || status === 403) return "Your Gemini API key was rejected. Check it in Settings → AI.";
+  if (status === 429) return "The AI service's limit was reached (Gemini's free limit, or no credit left on your OpenAI account). Wait a minute and try again, or check your plan.";
+  if (status === 401 || status === 403) return "Your AI API key was rejected. Check it in Settings → AI.";
   if (status === 404) return `AI model not found: ${detail.slice(0, 200)}. Check GEMINI_MODEL.`;
   return `AI request failed (${status}): ${detail.slice(0, 300)}`;
 }

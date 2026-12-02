@@ -1,14 +1,14 @@
 import { requireCompany } from "@/lib/company";
-import { aiLabel, companyGeminiKey } from "@/lib/ai/openai";
+import { aiLabel, companyAISettings } from "@/lib/ai/openai";
 import { getI18n } from "@/lib/i18n/server";
 import { PageHeader, SectionCard } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
-import { loadSampleData, removeAIKey, resetData, saveAIKey, saveCompany } from "./actions";
+import { loadSampleData, removeAIKey, resetData, saveAISettings, saveCompany } from "./actions";
 
 export default async function SettingsPage() {
   const { company, user } = await requireCompany();
   const { t } = await getI18n();
-  const [key, label] = await Promise.all([companyGeminiKey(), aiLabel()]);
+  const [ai, label] = await Promise.all([companyAISettings(), aiLabel()]);
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title={t("Settings")} subtitle={`${t("Signed in as")} ${user.email}`} />
@@ -29,20 +29,34 @@ export default async function SettingsPage() {
       </SectionCard>
 
       <SectionCard title={t("AI")} bodyClassName="p-5 text-sm space-y-4">
-        <p>{t("Invoice reading & assistant:")} {key
+        <p>{t("Invoice reading & assistant:")} {label
           ? <span className="font-semibold text-emerald-700">{t("connected")} ({label})</span>
-          : <span className="font-semibold text-red-700">{t("not set up — add your Gemini API key below")}</span>}</p>
-        <p className="text-ink-soft">{t("AI features use your own Google Gemini API key, so usage is billed to your Google account (the free tier costs nothing). Get a free key at")}{" "}
-          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="font-medium text-brand-dark underline">aistudio.google.com/apikey</a>.</p>
-        <ActionForm action={saveAIKey} className="space-y-2" resetOnSuccess>
-          <label className="label" htmlFor="gemini_api_key">{t("Gemini API key")}</label>
-          <div className="flex gap-2">
-            <input id="gemini_api_key" name="gemini_api_key" type="password" autoComplete="off" className="input" required
-              placeholder={key ? `${t("Saved")} ••••${key.slice(-4)} — ${t("paste a new key to replace it")}` : "AIza..."} />
-            <SubmitButton pendingText={t("Checking…")}>{t("Save key")}</SubmitButton>
-          </div>
+          : <span className="font-semibold text-red-700">{t("not set up — choose an AI service and add its API key below")}</span>}</p>
+        <p className="text-ink-soft">{t("AI features use your own API key, so usage is billed to your own account — never to BuildMate.")}</p>
+        <ActionForm action={saveAISettings} className="space-y-4" resetOnSuccess>
+          <fieldset className="grid gap-3 sm:grid-cols-2">
+            <legend className="label">{t("AI service")}</legend>
+            <ProviderOption value="gemini" checked={ai.provider === "gemini"} title={t("Google Gemini — free")}
+              note={t("Free tier, no card needed. Can be slower and has daily limits.")} />
+            <ProviderOption value="openai" checked={ai.provider === "openai"} title={t("OpenAI — paid, faster")}
+              note={t("You buy credit on your OpenAI account. Usually faster, with higher limits.")} />
+          </fieldset>
+          <KeyInput name="gemini_api_key" label={t("Gemini API key")} saved={ai.geminiKey} placeholder="AIza..."
+            help={<>{t("Free at")} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="underline">aistudio.google.com/apikey</a></>}
+            savedText={t("Saved")} replaceText={t("paste a new key to replace it")} />
+          <KeyInput name="openai_api_key" label={t("OpenAI API key")} saved={ai.openaiKey} placeholder="sk-..."
+            help={<>{t("Create one and add credit at")} <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer" className="underline">platform.openai.com/api-keys</a></>}
+            savedText={t("Saved")} replaceText={t("paste a new key to replace it")} />
+          <div className="flex justify-end"><SubmitButton pendingText={t("Checking…")}>{t("Save AI settings")}</SubmitButton></div>
         </ActionForm>
-        {key && <ActionForm action={removeAIKey}><SubmitButton className="btn-secondary" pendingText={t("Removing…")}>{t("Remove key")}</SubmitButton></ActionForm>}
+        {(ai.geminiKey || ai.openaiKey) && (
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            {ai.geminiKey && <ActionForm action={removeAIKey}><input type="hidden" name="which" value="gemini" />
+              <SubmitButton className="btn-secondary" pendingText={t("Removing…")}>{t("Remove Gemini key")}</SubmitButton></ActionForm>}
+            {ai.openaiKey && <ActionForm action={removeAIKey}><input type="hidden" name="which" value="openai" />
+              <SubmitButton className="btn-secondary" pendingText={t("Removing…")}>{t("Remove OpenAI key")}</SubmitButton></ActionForm>}
+          </div>
+        )}
         <p className="text-ink-soft">{t("AI results are always shown for review first. Nothing is added to your financial records until you confirm it.")}</p>
       </SectionCard>
 
@@ -68,6 +82,28 @@ function F({ label, name, v, className, ...rest }: { label: string; name: string
     <div className={className}>
       <label className="label" htmlFor={name}>{label}</label>
       <input id={name} name={name} defaultValue={v ?? ""} className="input" {...rest} />
+    </div>
+  );
+}
+
+function ProviderOption({ value, checked, title, note }: { value: string; checked: boolean; title: string; note: string }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
+      <input type="radio" name="provider" value={value} defaultChecked={checked} className="mt-1" />
+      <span><span className="block font-semibold">{title}</span><span className="block text-xs text-ink-soft">{note}</span></span>
+    </label>
+  );
+}
+
+function KeyInput({ name, label, saved, placeholder, help, savedText, replaceText }: {
+  name: string; label: string; saved: string | null; placeholder: string; help: React.ReactNode; savedText: string; replaceText: string;
+}) {
+  return (
+    <div>
+      <label className="label" htmlFor={name}>{label}</label>
+      <input id={name} name={name} type="password" autoComplete="off" className="input"
+        placeholder={saved ? `${savedText} ••••${saved.slice(-4)} — ${replaceText}` : placeholder} />
+      <p className="mt-1 text-xs text-ink-soft">{help}</p>
     </div>
   );
 }
