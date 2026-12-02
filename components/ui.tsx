@@ -90,9 +90,9 @@ export function SectionCard({ title, action, children, className, bodyClassName 
   title?: string; action?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string;
 }) {
   return (
-    <section className={clsx("card", className)}>
+    <section className={clsx("card min-w-0", className)}>
       {(title || action) && (
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
           {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
           {action}
         </div>
