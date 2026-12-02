@@ -85,7 +85,7 @@ export function Assistant({ aiReady }: { aiReady: boolean }) {
             <Sparkles className="mx-auto h-8 w-8 text-brand" />
             <p className="mt-2 font-semibold">{t("Ask about your projects and money")}</p>
             <p className="mt-1 text-sm text-ink-soft">{t("Answers come straight from your recorded invoices, payments and projects.")}</p>
-            {!aiReady && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{t("AI isn't configured yet — add GEMINI_API_KEY (free) or OPENAI_API_KEY.")}</p>}
+            {!aiReady && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{t("AI isn't set up yet — add your own free Google Gemini API key in Settings → AI.")}</p>}
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => t(s)).map((s) => <button key={s} onClick={() => ask(s)} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm hover:border-brand hover:text-brand-dark">{s}</button>)}
             </div>

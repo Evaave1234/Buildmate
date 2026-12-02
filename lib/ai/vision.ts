@@ -1,5 +1,5 @@
 import "server-only";
-import { aiProvider, chatCompletion, friendlyAIError, geminiWithRetry, AIConfigError, type ContentPart } from "./openai";
+import { aiProvider, chatCompletion, friendlyAIError, geminiWithRetry, AIConfigError, NO_KEY_MESSAGE, type ContentPart } from "./openai";
 
 /**
  * Send one PDF or image to the configured AI (Gemini or OpenAI) and get JSON back
@@ -13,8 +13,8 @@ export async function readDocumentJson<T>(opts: {
   schema: Record<string, unknown>;
   maxTokens?: number;
 }): Promise<T> {
-  const p = aiProvider();
-  if (!p) throw new AIConfigError("AI is not configured: add GEMINI_API_KEY (free) or OPENAI_API_KEY to .env.local.");
+  const p = await aiProvider();
+  if (!p) throw new AIConfigError(NO_KEY_MESSAGE);
   try {
     return p.name === "gemini" ? await viaGemini<T>(p.key, p.model, opts) : await viaOpenAI<T>(opts);
   } catch (e) {

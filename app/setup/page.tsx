@@ -9,8 +9,7 @@ export default async function SetupPage() {
       <h1 className="text-2xl font-bold">{t("BuildMate needs configuring")}</h1>
       <p className="mt-2 text-ink-soft">{t("Add your Supabase and OpenAI keys to")} <code>{t(".env.local")}</code>{t(", then restart the app:")}</p>
       <pre className="mt-4 overflow-x-auto rounded-lg bg-navy p-4 text-sm text-slate-100">{`NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-GEMINI_API_KEY=...   (free — or OPENAI_API_KEY=sk-...)`}</pre>
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...`}</pre>
       <p className="mt-4 text-sm text-ink-soft">{t("See README.md for the full setup steps.")}</p>
     </div>
   );

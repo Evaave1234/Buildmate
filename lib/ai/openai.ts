@@ -1,4 +1,6 @@
 import "server-only";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
 
 /** Minimal OpenAI Chat Completions client (fetch-based, no SDK). Server-side only. */
 export type ChatMessage =
@@ -17,36 +19,55 @@ export type ToolDef = { type: "function"; function: { name: string; description:
 
 export class AIConfigError extends Error {}
 
-/**
- * Which AI service to use. OpenAI if OPENAI_API_KEY is set; otherwise Google Gemini
- * (free tier available) if GEMINI_API_KEY is set. Gemini is called through Google's
- * OpenAI-compatible endpoint, so the chat / tool-calling code is shared.
- */
 export type AIMode = "fast" | "accurate";
 
-export function aiProvider(mode?: AIMode): { name: "openai" | "gemini"; key: string; baseUrl: string; model: string } | null {
-  if (process.env.OPENAI_API_KEY) {
-    const model = mode === "fast" ? process.env.OPENAI_FAST_MODEL || "gpt-4o-mini"
-      : mode === "accurate" ? process.env.OPENAI_ACCURATE_MODEL || process.env.OPENAI_MODEL || "gpt-4o"
-      : process.env.OPENAI_MODEL || "gpt-4o";
-    return { name: "openai", key: process.env.OPENAI_API_KEY, baseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1", model };
-  }
-  if (process.env.GEMINI_API_KEY) {
-    const model = mode === "fast" ? process.env.GEMINI_FAST_MODEL || "gemini-flash-lite-latest"
-      : mode === "accurate" ? process.env.GEMINI_ACCURATE_MODEL || process.env.GEMINI_MODEL || "gemini-flash-latest"
-      : process.env.GEMINI_MODEL || "gemini-flash-latest";
-    return { name: "gemini", key: process.env.GEMINI_API_KEY, baseUrl: process.env.GEMINI_OPENAI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai", model };
-  }
-  return null;
+export const NO_KEY_MESSAGE = "Add your own Google Gemini API key in Settings to use AI features.";
+
+/**
+ * The signed-in company's own Gemini key (Settings → AI). Every account uses its own key,
+ * so AI usage is never charged to the app owner. Server env keys are deliberately NOT used.
+ * Row-level security limits the lookup to the caller's company.
+ */
+export const companyGeminiKey = cache(async (): Promise<string | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("company_ai_keys").select("gemini_api_key").limit(1).maybeSingle();
+  return data?.gemini_api_key?.trim() || null;
+});
+
+/**
+ * Google Gemini with the company's own key. Called through Google's OpenAI-compatible
+ * endpoint for chat, so the chat / tool-calling code is shared.
+ */
+export async function aiProvider(mode?: AIMode): Promise<{ name: "openai" | "gemini"; key: string; baseUrl: string; model: string } | null> {
+  const key = await companyGeminiKey();
+  if (!key) return null;
+  const model = mode === "fast" ? process.env.GEMINI_FAST_MODEL || "gemini-flash-lite-latest"
+    : mode === "accurate" ? process.env.GEMINI_ACCURATE_MODEL || process.env.GEMINI_MODEL || "gemini-flash-latest"
+    : process.env.GEMINI_MODEL || "gemini-flash-latest";
+  return { name: "gemini", key, baseUrl: process.env.GEMINI_OPENAI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai", model };
 }
 
-export function aiConfigured() {
-  return aiProvider() !== null;
+export async function aiConfigured() {
+  return (await aiProvider()) !== null;
 }
 
-export function aiLabel() {
-  const p = aiProvider();
+export async function aiLabel() {
+  const p = await aiProvider();
   return p ? `${p.name === "gemini" ? "Google Gemini" : "OpenAI"} · ${p.model}` : null;
+}
+
+/** Check a Gemini key works before saving it. Returns an error message, or null if OK. */
+export async function verifyGeminiKey(key: string): Promise<string | null> {
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
+      headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(10_000), cache: "no-store",
+    });
+    if (res.ok) return null;
+    if (res.status === 400 || res.status === 401 || res.status === 403) return "Google rejected this API key. Copy it again from Google AI Studio.";
+    return null; // Google busy / rate limited: the key itself may be fine, so accept it
+  } catch {
+    return null; // network hiccup: don't block saving
+  }
 }
 
 export async function chatCompletion(body: {
@@ -58,8 +79,8 @@ export async function chatCompletion(body: {
   mode?: AIMode;
 }): Promise<{ message: { content: string | null; tool_calls?: ToolCall[] }; finish_reason: string; model: string }> {
   const { mode, ...req } = body;
-  let p = aiProvider(mode);
-  if (!p) throw new AIConfigError("AI is not configured: add GEMINI_API_KEY (free) or OPENAI_API_KEY to .env.local.");
+  let p = await aiProvider(mode);
+  if (!p) throw new AIConfigError(NO_KEY_MESSAGE);
   let res: Response;
   const send = (fast: boolean) => (p!.name === "gemini" ? (fn: (m: string) => Promise<Response>) => geminiWithRetry(p!.model, fn) : (fn: (m: string) => Promise<Response>) => fn(p!.model))((m) => fetch(`${p!.baseUrl}/chat/completions`, {
     method: "POST",
@@ -77,7 +98,7 @@ export async function chatCompletion(body: {
     if (res.status === 400 && p.name === "gemini" && fast) res = await send(false);
     // fast model not available on this account → fall back to the normal model
     if ((res.status === 404 || res.status === 400) && mode === "fast") {
-      p = aiProvider();
+      p = await aiProvider();
       if (p) res = await send(false);
     }
   } catch (e) {
@@ -97,8 +118,8 @@ export async function chatCompletion(body: {
 export function friendlyAIError(status: number, detail: string) {
   if (status === 503) return "Google's AI is very busy right now (high demand). It was retried automatically — please try again in a minute.";
   if (status === 429) return "The AI service's free limit was reached. Wait a minute (or until tomorrow for daily limits) and try again.";
-  if (status === 401 || status === 403) return "The AI key was rejected. Check the key in .env.local.";
-  if (status === 404) return `AI model not found: ${detail.slice(0, 200)}. Check GEMINI_MODEL / OPENAI_MODEL in .env.local.`;
+  if (status === 401 || status === 403) return "Your Gemini API key was rejected. Check it in Settings → AI.";
+  if (status === 404) return `AI model not found: ${detail.slice(0, 200)}. Check GEMINI_MODEL.`;
   return `AI request failed (${status}): ${detail.slice(0, 300)}`;
 }
 

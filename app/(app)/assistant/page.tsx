@@ -12,7 +12,7 @@ export default async function AssistantPage() {
         <h1 className="text-2xl font-bold tracking-tight">{t("AI Assistant")}</h1>
         <p className="mt-1 text-sm text-ink-soft">{t("Every answer is looked up from your database — the assistant never makes figures up.")}</p>
       </div>
-      <Assistant aiReady={aiConfigured()} />
+      <Assistant aiReady={await aiConfigured()} />
     </>
   );
 }

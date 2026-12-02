@@ -4,6 +4,7 @@ import { requireCompany } from "@/lib/company";
 import { errorMessage } from "@/lib/format";
 import { getLang } from "@/lib/i18n/server";
 import type { ActionResult } from "@/components/ActionForm";
+import { verifyGeminiKey } from "@/lib/ai/openai";
 
 export async function saveCompany(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const { supabase, company } = await requireCompany();
@@ -37,4 +38,25 @@ export async function resetData(_: ActionResult, fd: FormData): Promise<ActionRe
   if (error) return { error: errorMessage(error, await getLang()) };
   revalidatePath("/", "layout");
   return { ok: "All projects, invoices, payments and suppliers deleted." };
+}
+
+export async function saveAIKey(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const key = String(fd.get("gemini_api_key") ?? "").trim();
+  if (key.length < 20 || /\s/.test(key)) return { error: "That doesn't look like a Gemini API key. Copy it again from Google AI Studio." };
+  const bad = await verifyGeminiKey(key);
+  if (bad) return { error: bad };
+  const { supabase, company } = await requireCompany();
+  const { error } = await supabase.from("company_ai_keys")
+    .upsert({ company_id: company.id, gemini_api_key: key, updated_at: new Date().toISOString() });
+  if (error) return { error: errorMessage(error, await getLang()) };
+  revalidatePath("/", "layout");
+  return { ok: "Gemini API key saved. AI features are ready." };
+}
+
+export async function removeAIKey(_: ActionResult): Promise<ActionResult> {
+  const { supabase, company } = await requireCompany();
+  const { error } = await supabase.from("company_ai_keys").delete().eq("company_id", company.id);
+  if (error) return { error: errorMessage(error, await getLang()) };
+  revalidatePath("/", "layout");
+  return { ok: "Gemini API key removed." };
 }

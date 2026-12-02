@@ -145,7 +145,7 @@ export async function extractInvoice(file: { data: Buffer; mimeType: string; fil
     ? projects.map((p) => `- id=${p.id} | name=${p.name} | reference=${p.reference ?? "-"} | address=${p.address ?? "-"} | client=${p.client_name ?? "-"}`).join("\n")
     : "(no projects yet)";
 
-  const provider = aiProvider();
+  const provider = await aiProvider();
   if (provider?.name === "gemini") {
     return withTimeoutMessage(extractWithGemini(provider.key, provider.model, file, `The company's current projects:\n${projectList}\n\nExtract this document.`));
   }
