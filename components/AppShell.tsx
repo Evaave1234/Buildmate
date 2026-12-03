@@ -29,8 +29,8 @@ function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
 }
 
-export default function AppShell({ companyName, reviewCount, children }: {
-  companyName: string; reviewCount: number; children: React.ReactNode;
+export default function AppShell({ companyName, reviewCount, isDemo, children }: {
+  companyName: string; reviewCount: number; isDemo?: boolean; children: React.ReactNode;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -39,6 +39,12 @@ export default function AppShell({ companyName, reviewCount, children }: {
   async function signOut() {
     await createClient().auth.signOut();
     window.location.href = "/login";
+  }
+
+  /** Leave the demo and go to sign-up. The demo account and its sample data are cleaned up later. */
+  async function leaveDemo() {
+    await createClient().auth.signOut();
+    window.location.href = "/login?signup=1";
   }
 
   const navList = (
@@ -89,6 +95,12 @@ export default function AppShell({ companyName, reviewCount, children }: {
         </div>
       )}
 
+      {isDemo && (
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-brand px-4 py-2 text-center text-sm text-white print:hidden">
+          <span>{t("You're exploring a demo with sample data. Changes are only kept for a few days.")}</span>
+          <button onClick={leaveDemo} className="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-brand-dark hover:bg-brand-soft">{t("Create your own account")}</button>
+        </div>
+      )}
       <div className="hidden justify-end px-8 pt-4 lg:flex print:hidden"><LangSwitch /></div>
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-2 print:max-w-none print:p-0">{children}</main>
 

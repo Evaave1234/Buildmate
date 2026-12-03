@@ -1,6 +1,6 @@
 "use client";
-import { useState } from "react";
-import { HardHat } from "lucide-react";
+import { useEffect, useState } from "react";
+import { HardHat, PlayCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/components/I18nProvider";
 import { LangSwitch } from "@/components/LangSwitch";
@@ -12,6 +12,24 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("signup")) setMode("signup");
+    if (q.get("demo_error")) setMsg({ kind: "error", text: "The demo couldn't be started. Please try again." });
+  }, []);
+
+  /** Private demo: an anonymous account (no email) filled with sample data. */
+  async function startDemo() {
+    setDemoBusy(true); setMsg(null);
+    const { error } = await createClient().auth.signInAnonymously();
+    if (error) {
+      setMsg({ kind: "error", text: error.message.toLowerCase().includes("anonymous") ? "The demo is not available right now." : error.message });
+      setDemoBusy(false); return;
+    }
+    window.location.href = "/demo/start";
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,6 +73,14 @@ export default function LoginPage() {
             {t(mode === "signin" ? "New here? Create an account" : "Already have an account? Sign in")}
           </button>
         </form>
+        <div className="mt-4 rounded-xl border border-white/15 bg-white/5 p-4 text-center text-white">
+          <p className="text-sm font-semibold">{t("Not ready to sign up?")}</p>
+          <p className="mt-0.5 text-xs text-slate-300">{t("Explore BuildMate with sample projects, invoices and payments. No email needed.")}</p>
+          <button type="button" onClick={startDemo} disabled={demoBusy || busy}
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-100 disabled:opacity-60">
+            <PlayCircle className="h-4 w-4 text-brand" />{t(demoBusy ? "Setting up your demo…" : "Try the demo with sample data")}
+          </button>
+        </div>
       </div>
     </div>
   );

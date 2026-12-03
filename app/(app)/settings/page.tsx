@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   const [ai, label] = await Promise.all([companyAISettings(), aiLabel()]);
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title={t("Settings")} subtitle={`${t("Signed in as")} ${user.email}`} />
+      <PageHeader title={t("Settings")} subtitle={user.isDemo ? t("Demo account — sample data") : `${t("Signed in as")} ${user.email}`} />
 
       <SectionCard title={t("Company")} bodyClassName="p-5">
         <ActionForm action={saveCompany} className="grid gap-4 sm:grid-cols-2">

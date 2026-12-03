@@ -27,7 +27,7 @@ export const requireCompany = cache(async () => {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) redirect("/login");
-  const user = { id: claims.sub as string, email: (claims.email as string | undefined) ?? null };
+  const user = { id: claims.sub as string, email: (claims.email as string | undefined) || null, isDemo: claims.is_anonymous === true };
   const { data: company } = await supabase.from("companies").select("*").limit(1).maybeSingle<Company>();
   if (!company) redirect("/onboarding");
   return { supabase, user, company };

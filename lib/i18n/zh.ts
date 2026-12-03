@@ -669,4 +669,14 @@ export const ZH: Record<string, string> = {
   "Market outlook": "市场展望",
   "Recommended actions": "建议措施",
   "Overall project assessment": "项目总体评估",
+  // ---- demo
+  "Not ready to sign up?": "还不想注册？",
+  "Explore BuildMate with sample projects, invoices and payments. No email needed.": "使用示例项目、发票和付款体验 BuildMate，无需邮箱。",
+  "Try the demo with sample data": "使用示例数据试用",
+  "Setting up your demo…": "正在准备演示…",
+  "The demo couldn't be started. Please try again.": "无法启动演示，请重试。",
+  "The demo is not available right now.": "演示暂时不可用。",
+  "You're exploring a demo with sample data. Changes are only kept for a few days.": "您正在使用示例数据体验演示，所做更改仅保留几天。",
+  "Create your own account": "创建您自己的账户",
+  "Demo account — sample data": "演示账户——示例数据",
 };
