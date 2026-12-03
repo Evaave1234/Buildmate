@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, Upload } from "lucide-react";
+import { Pencil, ShieldAlert, TrendingUp, Upload } from "lucide-react";
 import { requireCompany } from "@/lib/company";
 import { Badge, EmptyState, PageHeader, ProgressBar, SectionCard, StatCard } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ActionForm";
@@ -36,6 +36,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         actions={<>
           <Link href={`/invoices/upload?project=${id}`} className="btn-primary"><Upload className="h-4 w-4" />{t("Upload invoice")}</Link>
           <Link href={`/projects/${id}/edit`} className="btn-secondary"><Pencil className="h-4 w-4" />{t("Edit")}</Link>
+          <Link href={`/roi/${id}`} className="btn-secondary"><TrendingUp className="h-4 w-4" />{t("Project ROI")}</Link>
+          <Link href={`/risks?project=${id}`} className="btn-secondary"><ShieldAlert className="h-4 w-4" />{t("Risks")}</Link>
         </>} />
 
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">

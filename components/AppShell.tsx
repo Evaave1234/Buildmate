@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
 import {
-  LayoutDashboard, FolderKanban, FileText, FolderOpen, Receipt, Wallet, Sparkles, Settings, Plus, Menu, X, LogOut, HardHat,
+  LayoutDashboard, FolderKanban, FileText, FolderOpen, Receipt, Wallet, Sparkles, Settings, Plus, Menu, X, LogOut, HardHat, ShieldAlert, TrendingUp,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "./I18nProvider";
@@ -20,6 +20,8 @@ const NAV = [
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/payments", label: "Payments", icon: Wallet },
   { href: "/assistant", label: "AI Assistant", icon: Sparkles },
+  { href: "/risks", label: "Risk Management", icon: ShieldAlert },
+  { href: "/roi", label: "Project ROI", icon: TrendingUp },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -56,10 +58,10 @@ export default function AppShell({ companyName, reviewCount, children }: {
   );
 
   return (
-    <div className="min-h-screen lg:pl-60">
+    <div className="min-h-screen lg:pl-60 print:pl-0">
       <Suspense fallback={null}><NavProgress /></Suspense>
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col bg-navy p-4 lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto bg-navy p-4 lg:flex print:hidden">
         <Brand companyName={companyName} />
         <Link href="/invoices/upload" className="btn-primary mb-4 w-full"><Plus className="h-4 w-4" />{t("Upload invoice")}</Link>
         {navList}
@@ -69,7 +71,7 @@ export default function AppShell({ companyName, reviewCount, children }: {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 py-3 text-white lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-navy px-4 py-3 text-white lg:hidden print:hidden">
         <div className="flex items-center gap-2 font-semibold"><HardHat className="h-5 w-5 text-brand" />{companyName}</div>
         <div className="flex items-center gap-3">
           <LangSwitch dark />
@@ -87,11 +89,11 @@ export default function AppShell({ companyName, reviewCount, children }: {
         </div>
       )}
 
-      <div className="hidden justify-end px-8 pt-4 lg:flex"><LangSwitch /></div>
-      <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-2">{children}</main>
+      <div className="hidden justify-end px-8 pt-4 lg:flex print:hidden"><LangSwitch /></div>
+      <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-2 print:max-w-none print:p-0">{children}</main>
 
       {/* Mobile bottom bar with a big upload button */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
         {[NAV[0], NAV[1]].map(({ href, label, icon: Icon }) => (
           <MobileTab key={href} href={href} label={t(label)} Icon={Icon} active={isActive(path, href)} />
         ))}
